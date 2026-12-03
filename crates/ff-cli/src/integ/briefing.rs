@@ -2,8 +2,8 @@
 //!
 //! One text feeds every client. What differs per vendor is only how it is
 //! delivered — plain stdout for Claude and Codex, a JSON field for Qwen
-//! and Cursor — which is why the envelope is the adapter's job and this is
-//! not.
+//! and Cursor, an injected system message for Antigravity — which is why
+//! the envelope is the adapter's job and this is not.
 //!
 //! The guards at the bottom cover the shipped skill too. Both texts are
 //! prose an agent reads as instructions, both rot the same silent way, and

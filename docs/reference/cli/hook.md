@@ -25,7 +25,7 @@ ff hook --skill                 # Print the shipped agent instructions
 ```
 Arguments:
   [slug]...
-          Slugs to hook: claude, codex, qwen, opencode, copilot, cursor, bash, zsh, fish, powershell
+          Slugs to hook: claude, codex, qwen, opencode, copilot, cursor, antigravity, bash, zsh, fish, powershell
 
 Options:
       --all
@@ -67,7 +67,7 @@ Options:
 
 ## Selection and activation
 
-Supported slugs are `claude`, `codex`, `qwen`, `opencode`, `copilot`, `cursor`, `bash`, `zsh`, `fish`, and `powershell`. Cursor means the agent client. Gemini CLI is retired as a slug; [`ff trigger gemini`](trigger.md) still answers entries an earlier fufu wrote. PowerShell supports PowerShell 7 and Windows PowerShell 5.1 through `$PROFILE`, a Git function, and a prompt wrapper.
+Supported slugs are `claude`, `codex`, `qwen`, `opencode`, `copilot`, `cursor`, `antigravity`, `bash`, `zsh`, `fish`, and `powershell`. Cursor means the agent client, and `antigravity` means the Antigravity CLI (`agy`). Gemini CLI is retired as a slug; [`ff trigger gemini`](trigger.md) still answers entries an earlier fufu wrote. PowerShell supports PowerShell 7 and Windows PowerShell 5.1 through `$PROFILE`, a Git function, and a prompt wrapper.
 
 `--all` installs detected integrations without asking. `-l` (`--list`) only reports. `-u` (`--update`) refreshes existing installations using their current mechanisms and adds no new clients. Install scripts run this refresh after updating the binary. `--skill` prints the instructions without installing hooks.
 
@@ -75,7 +75,7 @@ Follow the printed activation steps: load the shell configuration, or restart an
 
 ## Files installed
 
-Claude Code, Codex, Copilot CLI, and Cursor receive managed plugin directories. OpenCode receives `plugins/fufu.js` and a skill directory; an existing `fufu.js` without fufu's ownership header is refused. Qwen Code receives settings entries, and shells receive marked rc-file blocks. The [client references](../hooks/index.md) list paths and activation steps.
+Claude Code, Codex, Copilot CLI, Cursor, and Antigravity receive managed plugin directories. OpenCode receives `plugins/fufu.js` and a skill directory; an existing `fufu.js` without fufu's ownership header is refused. Qwen Code receives settings entries, and shells receive marked rc-file blocks. The [client references](../hooks/index.md) list paths and activation steps.
 
 Client installs include the shipped skill except Qwen Code and Claude's `--settings` mode. Owned plugin and skill directories are managed content and may be replaced during updates; keep personal files elsewhere.
 

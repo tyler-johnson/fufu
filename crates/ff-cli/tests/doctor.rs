@@ -23,7 +23,8 @@ fn doctor_env(dir: &Path, args: &[&str], home: &Path) -> Output {
         .env("FF_CODEX", "/nonexistent")
         .env("FF_OPENCODE", "/nonexistent")
         .env("FF_COPILOT", "/nonexistent")
-        .env("FF_CURSOR", "/nonexistent");
+        .env("FF_CURSOR", "/nonexistent")
+        .env("FF_ANTIGRAVITY", "/nonexistent");
     #[cfg(windows)]
     for key in ["SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC"] {
         if let Some(value) = std::env::var_os(key) {

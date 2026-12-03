@@ -116,7 +116,7 @@ The log family pages human output only on a terminal. Piped output and JSON neve
 
 A session is a label attached to recorded operations, not an editing-session branch or a separate undo chain. There is no session-open or session-close command. For ordinary commands, tag precedence is `--session <name>`, then `FF_SESSION`, then a client session variable.
 
-Client variables are checked in this order: `CLAUDE_CODE_SESSION_ID`, `CODEX_SESSION_ID`, `QWEN_CODE_SESSION_ID`, `OPENCODE_SESSION_ID`, `COPILOT_AGENT_SESSION_ID`, and `CURSOR_CONVERSATION_ID`; the first nonempty value is used. Invalid session names are ignored when supplied through the environment. A valid session ID in a client hook payload takes precedence for that capture, falling back to the invocation's tag when absent or invalid.
+Client variables are checked in this order: `CLAUDE_CODE_SESSION_ID`, `CODEX_SESSION_ID`, `QWEN_CODE_SESSION_ID`, `OPENCODE_SESSION_ID`, `COPILOT_AGENT_SESSION_ID`, `CURSOR_CONVERSATION_ID`, and `ANTIGRAVITY_CONVERSATION_ID`; the first nonempty value is used. Invalid session names are ignored when supplied through the environment. A valid session ID in a client hook payload takes precedence for that capture, falling back to the invocation's tag when absent or invalid.
 
 For example, after editing a file, label a manual capture and query its records:
 

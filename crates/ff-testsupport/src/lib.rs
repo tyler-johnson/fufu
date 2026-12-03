@@ -24,6 +24,7 @@ pub const AGENT_ENV: &[&str] = &[
     "OPENCODE_SESSION_ID",
     "COPILOT_AGENT_SESSION_ID",
     "CURSOR_CONVERSATION_ID",
+    "ANTIGRAVITY_CONVERSATION_ID",
     "CLAUDECODE",
     "CODEX_SANDBOX_NETWORK_DISABLED",
     "CODEX_SANDBOX",
@@ -31,6 +32,7 @@ pub const AGENT_ENV: &[&str] = &[
     "QWEN_CODE",
     "OPENCODE",
     "COPILOT_CLI",
+    "ANTIGRAVITY_AGENT",
 ];
 
 /// Remove every [`AGENT_ENV`] variable from a spawn, so the captures a

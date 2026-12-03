@@ -11,6 +11,7 @@ Run the matching [`ff hook`](../reference/cli/hook.md) command in your terminal:
 | [Claude Code](../reference/hooks/claude.md) | `ff hook claude` | **Restart Claude Code** to load the plugin. `claude plugin list` should show `fufu@skills-dir`. |
 | [Codex](../reference/hooks/codex.md) | `ff hook codex` | **Run `/hooks` inside Codex and review and accept the hook.** New or changed hooks are skipped until approved by hash. Follow the installer's registration command if automatic registration is unavailable or fails; the selector depends on the marketplace name. |
 | [Cursor agent](../reference/hooks/cursor.md) | `ff hook cursor` | Start a new agent session in a trusted workspace; Cursor discovers the user-local plugin on session start. Cloud agents get no user-local hooks; use project instructions below. |
+| [Antigravity CLI](../reference/hooks/antigravity.md) | `ff hook antigravity` | Start a new conversation; `agy plugin list` should show `fufu` enabled. |
 | [Qwen Code](../reference/hooks/qwen.md) | `ff hook qwen` | Start a new session to check the loaded configuration. |
 | [OpenCode](../reference/hooks/opencode.md) | `ff hook opencode` | **Restart OpenCode** to load the plugin. |
 | [Copilot CLI](../reference/hooks/copilot.md) | `ff hook copilot` | Start a new session; `copilot plugin list` should show the selector printed by the installer as enabled. |
@@ -87,11 +88,12 @@ Snapshots and briefings serve different purposes. Tool events attempt a snapshot
 | Claude Code | `Bash`, `Edit`, `Write`, `NotebookEdit` | `UserPromptSubmit` briefs once; `SessionStart` rebriefs on startup, resume, clear, compact, or fork. `Stop`, `SubagentStop`, `SubagentStart`, and `CwdChanged` widen capture. Pre-tool replies can brief subagents and newly entered repositories. |
 | Codex | `Bash`, `apply_patch` | `UserPromptSubmit` captures and briefs; `SessionStart` rebriefs on startup, resume, clear, or compact. `Stop` and `SessionEnd` widen capture. No subagent events; pre-tool replies are silent. |
 | Cursor agent | `Shell`, `Write`, `Delete` | `sessionStart` captures and briefs; `sessionEnd` widens capture. No prompt or stop events: Cursor CLI gates them on user settings. Cloud agents get no user-local hooks. |
+| Antigravity CLI | `run_command`, `write_file`, `edit_file` | A turn's first `PreInvocation` captures and briefs; `SessionStart` briefs each new conversation and subagent. `Stop` widens capture. Pre-tool replies speak only to refuse under `strict`. |
 | OpenCode | every tool | The system-prompt transform sends `SessionStart` on every model call, including the briefing each time. Pre-tool output is discarded by OpenCode; no reply reaches the model. |
 | Copilot CLI | every tool | `userPromptSubmitted` captures and briefs; `sessionStart` rebriefs. `agentStop` and `sessionEnd` widen capture. Pre-tool replies are silent. |
 | Qwen Code | `run_shell_command`, `write_file`, `replace`, `edit` | `UserPromptSubmit` captures and briefs; `SessionStart` rebriefs. `Stop` and `SessionEnd` widen capture. Pre-tool replies are silent. |
 
-Claude Code's, Codex's, Qwen Code's, and Copilot CLI's stop events can capture the final edit of a turn. Cursor has none, so a final edit there waits for `sessionEnd` or the next repository command. Every hook capture is best-effort: unchanged content adds no capture, and contention or failure can skip one. A skipped capture is not proof that another writer saved those same bytes.
+Claude Code's, Codex's, Qwen Code's, Copilot CLI's, and Antigravity's stop events can capture the final edit of a turn. Cursor has none, so a final edit there waits for `sessionEnd` or the next repository command. Every hook capture is best-effort: unchanged content adds no capture, and contention or failure can skip one. A skipped capture is not proof that another writer saved those same bytes.
 
 [`ff trigger <client>`](../reference/cli/trigger.md) reads client payloads on stdin. Runtime failures exit 0 quietly unless `FF_DEBUG` is set; successful replies use the client's protocol. Scripts should use the [JSON output and scripting](machine-surface.md) interface instead.
 
@@ -111,7 +113,7 @@ Set a repository override with [`ff config`](../reference/cli/config.md):
 ff config gitPolicy strict
 ```
 
-**Only the current Claude Code adapter emits pre-tool coaching and denial replies.** Codex, Qwen Code, OpenCode, Copilot CLI, and Cursor adapters capture and record the policy tally but emit no tool reply, including under `strict`. The Claude Code denial also depends on the client enforcing its response. Use `ff git` for passthrough policy enforcement in any client.
+**Only the current Claude Code adapter emits pre-tool coaching, and only it and Antigravity's emit denial replies.** Codex, Qwen Code, OpenCode, Copilot CLI, and Cursor adapters capture and record the policy tally but emit no tool reply, including under `strict`. A denial also depends on the client enforcing its response. Use `ff git` for passthrough policy enforcement in any client.
 
 A strict passthrough refusal exits 2 before capture or Git execution, while still recording the policy tally. An allowed passthrough attempts capture and runs Git even if that capture fails with a warning. Agent hooks attempt capture before evaluating policy. Unmapped Git commands and ambiguous shell strings are allowed; [Using fufu alongside Git](../concepts/two-regimes.md#which-program-ran) describes aliases and the policy's limits.
 

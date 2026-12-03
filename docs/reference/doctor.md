@@ -122,7 +122,7 @@ For ambiguous selection, choose a remote with [`ff push --to <remote>`](cli/push
 
 These checks use the same installed-file status as [`ff hook -l`](cli/hook.md). The [hook reference](hooks/index.md) lists files and activation commands.
 
-- **Client names** (`claude`, `codex`, `qwen`, `opencode`, `copilot`, `cursor`): installed managed configuration is `ok`; partial or stale managed configuration is a repairable warning. A detected but unconfigured client is optional information. A client neither detected nor installed has no row.
+- **Client names** (`claude`, `codex`, `qwen`, `opencode`, `copilot`, `cursor`, `antigravity`): installed managed configuration is `ok`; partial or stale managed configuration is a repairable warning. A detected but unconfigured client is optional information. A client neither detected nor installed has no row.
 - **Shell names:** retired managed shell spellings produce a repairable warning under the shell's name.
 - **`alias` and `ambient`:** alias/function and prompt hook are reported separately, across all supported shell files. One installed shell can satisfy each row. Hand-written matches are heuristic information; check the actual shell.
 - **`skill`:** shipped skills are aggregated across clients. Absence is optional information; stale content is a repairable warning named for the affected client.

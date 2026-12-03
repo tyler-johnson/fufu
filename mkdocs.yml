@@ -87,6 +87,7 @@ nav:
           - OpenCode: reference/hooks/opencode.md
           - Copilot CLI: reference/hooks/copilot.md
           - Cursor: reference/hooks/cursor.md
+          - Antigravity: reference/hooks/antigravity.md
       - Configuration: reference/config.md
       - Commit signing: reference/signing.md
       - Doctor: reference/doctor.md

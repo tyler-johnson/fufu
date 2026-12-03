@@ -150,6 +150,7 @@ pub(crate) fn registry() -> &'static [Setting] {
             desc: &[
                 "Policy for covered Git writes through ff git and Claude Code hooks:",
                 "observe stays quiet; coach suggests a fufu command; strict refuses.",
+                "Antigravity hooks refuse under strict and do not coach.",
                 "Codex, Qwen Code, OpenCode, Copilot CLI, and Cursor hooks tally writes but send no policy reply.",
                 "Commands are never silently translated.",
             ],

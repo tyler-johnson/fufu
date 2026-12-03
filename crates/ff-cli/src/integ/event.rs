@@ -60,9 +60,11 @@ impl EventKind {
             .collect();
         Some(match key.as_str() {
             "sessionstart" => EventKind::SessionStart,
-            "contextstart" | "userpromptsubmit" | "userpromptsubmitted" | "beforesubmitprompt" => {
-                EventKind::ContextStart
-            }
+            "contextstart"
+            | "userpromptsubmit"
+            | "userpromptsubmitted"
+            | "beforesubmitprompt"
+            | "preinvocation" => EventKind::ContextStart,
             "beforetool" | "pretooluse" | "beforeshellexecution" => EventKind::BeforeTool,
             "subagentstart" | "presubagent" => EventKind::SubagentStart,
             "turnend" | "stop" | "subagentstop" | "agentstop" | "posttooluse" => EventKind::TurnEnd,
@@ -181,6 +183,7 @@ mod tests {
             "UserPromptSubmit",
             "userPromptSubmitted",
             "BeforeSubmitPrompt",
+            "PreInvocation",
             "contextStart",
         ] {
             assert_eq!(

@@ -25,7 +25,8 @@ fn ff_env(dir: &Path, args: &[&str], envs: &[(&str, &str)]) -> Output {
         .env("FF_CODEX", "/nonexistent")
         .env("FF_OPENCODE", "/nonexistent")
         .env("FF_COPILOT", "/nonexistent")
-        .env("FF_CURSOR", "/nonexistent");
+        .env("FF_CURSOR", "/nonexistent")
+        .env("FF_ANTIGRAVITY", "/nonexistent");
     // env_clear() strips vars Windows processes cannot live without.
     #[cfg(windows)]
     for key in ["SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC"] {
@@ -635,7 +636,7 @@ fn the_report_is_a_json_envelope() {
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(value["cmd"], "hook");
     let rows = value["data"]["integrations"].as_array().unwrap();
-    assert_eq!(rows.len(), 10, "one row per slug: {rows:?}");
+    assert_eq!(rows.len(), 11, "one row per slug: {rows:?}");
     assert_eq!(rows[0]["slug"], "claude");
     assert_eq!(rows[0]["wiring"]["state"], "not-wired");
 }
@@ -1810,6 +1811,249 @@ fn cursor_is_detected_by_directory_or_binary() {
     assert_eq!(row["presence"]["evidence"], binary.to_str().unwrap());
     std::fs::create_dir(home.join(".cursor")).unwrap();
     assert_eq!(cursor_status(home, &env)["presence"]["state"], "present");
+}
+
+// ---- the antigravity plugin ------------------------------------------------
+
+/// Antigravity's row from the JSON listing.
+fn antigravity_status(home: &Path, env: &[(&str, &str)]) -> serde_json::Value {
+    let out = ff_env(home, &["--json", "hook", "-l"], env);
+    assert!(out.status.success());
+    envelope(&out)["data"]["integrations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["slug"] == "antigravity")
+        .unwrap()
+        .clone()
+}
+
+const ANTIGRAVITY_EVENTS: [&str; 4] = ["PreToolUse", "PreInvocation", "SessionStart", "Stop"];
+
+/// The global plugin under `~/.gemini/config/plugins/fufu/`: the manifest
+/// and `hooks.json` at its root, one hook named `fufu` with the nested
+/// group on `PreToolUse` and flat handlers elsewhere, and the skill;
+/// written beside a foreign plugin, Antigravity's own config, and a Gemini
+/// CLI settings file without touching any of them.
+#[test]
+fn antigravity_round_trips_without_changing_foreign_plugins_or_config() {
+    let home = tempfile::TempDir::new().unwrap();
+    let home = home.path();
+    let env = [("HOME", home.to_str().unwrap())];
+    let dir = home
+        .join(".gemini")
+        .join("config")
+        .join("plugins")
+        .join("fufu");
+    let foreign = [
+        (
+            ".gemini/config/config.json",
+            r#"{"plugins":{"swarm":{"enabled":true}}}"#,
+        ),
+        (
+            ".gemini/config/plugins/other/plugin.json",
+            r#"{"name":"other"}"#,
+        ),
+        (".gemini/config/hooks.json", r#"{"mine":{"Stop":[]}}"#),
+        (".gemini/settings.json", r#"{"hooks":{}}"#),
+    ];
+    for (path, body) in foreign {
+        let path = home.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+    let out = ff_env(home, &["--json", "hook", "antigravity"], &env);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        envelope(&out)["data"]["changed"],
+        serde_json::json!(["antigravity"])
+    );
+    let row = antigravity_status(home, &env);
+    assert_eq!(row["wiring"]["state"], "wired", "{row}");
+    assert_eq!(row["wiring"]["mechanism"], "plugin");
+    assert_eq!(row["skill"]["state"], "wired");
+    assert!(row.get("stale").is_none(), "{row}");
+    assert_eq!(json_at(&dir.join("plugin.json"))["name"], "fufu");
+    let hooks = json_at(&dir.join("hooks.json"));
+    assert_eq!(hooks.as_object().unwrap().len(), 1, "{hooks}");
+    let spec = &hooks["fufu"];
+    assert_eq!(spec.as_object().unwrap().len(), ANTIGRAVITY_EVENTS.len());
+    for event in ANTIGRAVITY_EVENTS {
+        let entries = spec[event].as_array().unwrap();
+        assert_eq!(entries.len(), 1, "{event}");
+        let handler = if event == "PreToolUse" {
+            assert_eq!(entries[0]["matcher"], "run_command|write_file|edit_file");
+            &entries[0]["hooks"][0]
+        } else {
+            assert!(entries[0].get("matcher").is_none(), "{event}");
+            &entries[0]
+        };
+        assert_eq!(handler["type"], "command");
+        let command = handler["command"].as_str().unwrap();
+        assert!(command.ends_with("\" trigger antigravity"), "{command}");
+        assert!(command.starts_with('"'), "quoted: {command}");
+    }
+    assert!(
+        std::fs::read_to_string(dir.join("skills").join("fufu").join("SKILL.md"))
+            .unwrap()
+            .starts_with("---\nname: fufu\n")
+    );
+    let hook_path = dir.join("hooks.json");
+    let before = std::fs::metadata(&hook_path).unwrap().modified().unwrap();
+    let out = ff_env(home, &["--json", "hook", "antigravity"], &env);
+    assert!(out.status.success());
+    assert_eq!(envelope(&out)["data"]["changed"], serde_json::json!([]));
+    assert_eq!(
+        std::fs::metadata(&hook_path).unwrap().modified().unwrap(),
+        before
+    );
+    assert!(
+        ff_env(home, &["unhook", "antigravity"], &env)
+            .status
+            .success()
+    );
+    assert!(!dir.exists());
+    assert_eq!(
+        antigravity_status(home, &env)["wiring"]["state"],
+        "not-wired"
+    );
+    let out = ff_env(home, &["--json", "unhook", "antigravity"], &env);
+    assert!(out.status.success());
+    assert_eq!(envelope(&out)["data"]["changed"], serde_json::json!([]));
+    for (path, body) in foreign {
+        assert_eq!(std::fs::read_to_string(home.join(path)).unwrap(), body);
+    }
+}
+
+/// Every piece install writes is one `-u` puts back, and doctor agrees at
+/// each step: a missing extra event is stale, a missing required one, a
+/// disabled hook, or a missing manifest is partial, a drifted or missing
+/// skill is its own finding, and a hooks file that will not parse is
+/// unavailable until `ff hook antigravity` rewrites it.
+#[test]
+fn antigravity_repairs_missing_events_manifest_and_skill_and_doctor_agrees() {
+    let fx = Fixture::new();
+    fx.write("a.txt", "a\n");
+    fx.commit("init");
+    let home = tempfile::TempDir::new().unwrap();
+    let home = home.path();
+    let env = [
+        ("HOME", home.to_str().unwrap()),
+        ("XDG_CACHE_HOME", home.to_str().unwrap()),
+    ];
+    let dir = home
+        .join(".gemini")
+        .join("config")
+        .join("plugins")
+        .join("fufu");
+    assert!(
+        ff_env(home, &["hook", "antigravity"], &env)
+            .status
+            .success()
+    );
+    let path = dir.join("hooks.json");
+    let hooks = json_at(&path);
+    let doctor = || -> Vec<String> {
+        envelope(&ff_env(&fx.path(), &["doctor", "--json"], &env))["data"]["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["name"] == "antigravity")
+            .map(|r| r["level"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert_eq!(doctor(), vec!["ok"]);
+    for event in ["Stop", "SessionStart", "PreToolUse", "PreInvocation"] {
+        let mut damaged = hooks.clone();
+        damaged["fufu"].as_object_mut().unwrap().remove(event);
+        std::fs::write(&path, damaged.to_string()).unwrap();
+        let row = antigravity_status(home, &env);
+        let extra = matches!(event, "Stop" | "SessionStart");
+        assert_eq!(
+            row["wiring"]["state"],
+            if extra { "wired" } else { "partial" },
+            "{event}: {row}"
+        );
+        assert_eq!(row.get("stale").is_some(), extra, "{event}: {row}");
+        assert_eq!(doctor(), vec!["warn"], "{event}");
+        assert!(ff_env(home, &["hook", "-u"], &env).status.success());
+        assert_eq!(json_at(&path), hooks);
+        assert_eq!(doctor(), vec!["ok"], "{event}");
+    }
+    let mut disabled = hooks.clone();
+    disabled["fufu"]["enabled"] = false.into();
+    std::fs::write(&path, disabled.to_string()).unwrap();
+    assert_eq!(
+        antigravity_status(home, &env)["wiring"]["state"],
+        "not-wired"
+    );
+    assert!(
+        ff_env(home, &["hook", "antigravity"], &env)
+            .status
+            .success()
+    );
+    assert_eq!(json_at(&path), hooks);
+    std::fs::remove_file(dir.join("plugin.json")).unwrap();
+    assert_eq!(antigravity_status(home, &env)["wiring"]["state"], "partial");
+    assert!(ff_env(home, &["hook", "-u"], &env).status.success());
+    let skill = dir.join("skills").join("fufu").join("SKILL.md");
+    std::fs::write(&skill, "old manual").unwrap();
+    assert!(doctor().iter().any(|l| l == "warn"));
+    assert!(ff_env(home, &["hook", "-u"], &env).status.success());
+    assert_eq!(doctor(), vec!["ok"]);
+    std::fs::write(&path, "{ broken").unwrap();
+    assert_eq!(
+        antigravity_status(home, &env)["wiring"]["state"],
+        "unavailable"
+    );
+    assert!(
+        ff_env(home, &["hook", "antigravity"], &env)
+            .status
+            .success()
+    );
+    assert_eq!(doctor(), vec!["ok"]);
+    std::fs::remove_file(&skill).unwrap();
+    assert_eq!(
+        antigravity_status(home, &env)["skill"]["state"],
+        "not-wired"
+    );
+    assert!(ff_env(home, &["hook", "-u"], &env).status.success());
+    assert_eq!(antigravity_status(home, &env)["skill"]["state"], "wired");
+    assert_eq!(doctor(), vec!["ok"]);
+}
+
+/// `~/.gemini` alone is Gemini CLI's too; Antigravity's evidence is its own
+/// app directory or the `agy` binary.
+#[test]
+fn antigravity_is_detected_by_its_app_directory_or_binary() {
+    let home = tempfile::TempDir::new().unwrap();
+    let home = home.path();
+    let env = [("HOME", home.to_str().unwrap())];
+    std::fs::create_dir_all(home.join(".gemini").join("config")).unwrap();
+    assert_eq!(
+        antigravity_status(home, &env)["presence"]["state"],
+        "absent"
+    );
+    let binary = home.join("agy");
+    std::fs::write(&binary, "fake").unwrap();
+    let row = antigravity_status(
+        home,
+        &[
+            ("HOME", home.to_str().unwrap()),
+            ("FF_ANTIGRAVITY", binary.to_str().unwrap()),
+        ],
+    );
+    assert_eq!(row["presence"]["state"], "present");
+    assert_eq!(row["presence"]["evidence"], binary.to_str().unwrap());
+    std::fs::create_dir(home.join(".gemini").join("antigravity-cli")).unwrap();
+    assert_eq!(
+        antigravity_status(home, &env)["presence"]["state"],
+        "present"
+    );
 }
 
 // ---- the copilot plugin ----------------------------------------------------

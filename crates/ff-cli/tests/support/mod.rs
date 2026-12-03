@@ -135,6 +135,7 @@ pub fn client_env(command: &mut Command, home: &Path, cwd: &Path) {
         .env_remove("FF_OPENCODE")
         .env_remove("FF_COPILOT")
         .env_remove("FF_CURSOR")
+        .env_remove("FF_ANTIGRAVITY")
         .stdin(Stdio::null());
     for (name, _) in std::env::vars_os() {
         let name = name.to_string_lossy();

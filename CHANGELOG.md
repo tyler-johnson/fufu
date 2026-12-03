@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- [`ff hook antigravity`](docs/reference/hooks/antigravity.md) wires the Antigravity CLI (`agy`) through a plugin fufu owns at `~/.gemini/config/plugins/fufu/`, with the shipped skill. `PreToolUse` captures before `run_command`, `write_file`, and `edit_file`; a turn's first `PreInvocation` captures under the prompt and briefs; `SessionStart` briefs each new conversation and subagent; `Stop` captures the final edit of a turn. Under `fufu.gitPolicy strict`, a recognized Git write is refused with a `deny` decision; there is no pre-tool coaching. A resumed conversation fires no `SessionStart`. `ANTIGRAVITY_CONVERSATION_ID` tags shell verbs run under it. Verified with Antigravity CLI 1.5.22.
+
 ### Fixed
 
 - [`ff worktree`](docs/reference/cli/worktree.md) filed a checkout whose directory name holds a byte a ref cannot, such as a space, under that name, and then the listing, captures inside it, and `-d` failed with "Reference name contains invalid byte". A new worktree's ID is now its directory name sanitized as git sanitizes it (`has space` becomes `has-space`), and a worktree already filed under such a name keeps working: its chain is stored under a percent-encoded ref (`refs/fufu/wt/has%20space/ops`). (#27)

@@ -4,10 +4,10 @@
 //! Two namespaces, deliberately not the same one.
 //!
 //! **Slugs** are what `ff hook` and `ff unhook` take — the clients,
-//! `claude`, `codex`, `qwen`, `opencode`, `copilot`, `cursor`, and the
-//! shells, `bash`, `zsh`, `fish`, `powershell`. They are flat and
-//! permanent, because they end up written inside config files fufu does
-//! not own. These two verbs are for humans: an unknown slug is a real
+//! `claude`, `codex`, `qwen`, `opencode`, `copilot`, `cursor`,
+//! `antigravity`, and the shells, `bash`, `zsh`, `fish`, `powershell`.
+//! They are flat and permanent, because they end up written inside config
+//! files fufu does not own. These two verbs are for humans: an unknown slug is a real
 //! error, a failure is loud, and `--json` emits a report envelope.
 //!
 //! **Sources** are what `ff trigger` takes — an event source, which is
@@ -32,6 +32,7 @@ use serde::Serialize;
 
 use crate::ctx::Ctx;
 
+pub mod antigravity;
 pub mod briefing;
 pub mod claude;
 pub mod codex;
@@ -372,6 +373,7 @@ static QWEN: qwen::Qwen = qwen::Qwen;
 static OPENCODE: opencode::Opencode = opencode::Opencode;
 static COPILOT: copilot::Copilot = copilot::Copilot;
 static CURSOR: cursor::Cursor = cursor::Cursor;
+static ANTIGRAVITY: antigravity::Antigravity = antigravity::Antigravity;
 static BASH: shell::Shell = shell::Shell { slug: "bash" };
 static ZSH: shell::Shell = shell::Shell { slug: "zsh" };
 static FISH: shell::Shell = shell::Shell { slug: "fish" };
@@ -379,7 +381,7 @@ static POWERSHELL: shell::Shell = shell::Shell { slug: "powershell" };
 
 /// Every slug, in the order `ff hook -l` and `ff hook --all` walk them:
 /// agent clients first, then shells.
-pub fn all() -> [&'static dyn Integration; 10] {
+pub fn all() -> [&'static dyn Integration; 11] {
     [
         &CLAUDE,
         &CODEX,
@@ -387,6 +389,7 @@ pub fn all() -> [&'static dyn Integration; 10] {
         &OPENCODE,
         &COPILOT,
         &CURSOR,
+        &ANTIGRAVITY,
         &BASH,
         &ZSH,
         &FISH,
@@ -464,13 +467,14 @@ pub fn resolve_trigger(name: Option<&str>) -> Option<Source> {
 /// captures under. `/clear` hands the hook a new id and leaves such a
 /// process, and its variable, as they were. Read by `Ctx` for the session
 /// trailer a shell verb under an agent carries.
-pub const SESSION_VARS: [(&str, &str); 6] = [
+pub const SESSION_VARS: [(&str, &str); 7] = [
     ("CLAUDE_CODE_SESSION_ID", "claude"),
     ("CODEX_SESSION_ID", "codex"),
     ("QWEN_CODE_SESSION_ID", "qwen"),
     ("OPENCODE_SESSION_ID", "opencode"),
     ("COPILOT_AGENT_SESSION_ID", "copilot"),
     ("CURSOR_CONVERSATION_ID", "cursor"),
+    ("ANTIGRAVITY_CONVERSATION_ID", "antigravity"),
 ];
 
 /// The client this process runs under, and its session: the first of
@@ -619,7 +623,7 @@ mod tests {
             assert_eq!(integration.source(), name);
             assert_eq!(forced, Some(EventKind::SessionStart));
         }
-        assert_eq!(all().len(), 10);
+        assert_eq!(all().len(), 11);
     }
 
     /// The source a client's session variable resolves to is a word `ff

@@ -141,7 +141,14 @@ mod tests {
         assert!(proto.reply_envelope(&reply).is_none());
 
         for live in [
-            "claude", "codex", "cursor", "qwen", "opencode", "copilot", "shell",
+            "claude",
+            "codex",
+            "cursor",
+            "qwen",
+            "opencode",
+            "copilot",
+            "antigravity",
+            "shell",
         ] {
             assert!(by_source(live).is_none(), "{live} is a live source");
         }

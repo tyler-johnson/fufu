@@ -511,6 +511,17 @@ fn every_vendor_lands_a_snapshot_under_its_own_name() {
             subject: "cursor[s4]: Shell(cargo test)",
             speaks_on_a_tool: false,
         },
+        Vendor {
+            source: "antigravity",
+            payload: |cwd| {
+                format!(
+                    r#"{{"hookEventName":"PreToolUse","conversationId":"s6","cwd":{},"toolCall":{{"name":"run_command","args":{{"CommandLine":"cargo test"}}}}}}"#,
+                    json_path(cwd)
+                )
+            },
+            subject: "antigravity[s6]: run_command(cargo test)",
+            speaks_on_a_tool: false,
+        },
     ];
 
     for vendor in cases {
@@ -723,6 +734,143 @@ fn cursor_uses_the_captured_workspace_session_and_event() {
     assert!(
         !elsewhere.path().join(".git").exists(),
         "nothing was discovered from the hook's own directory"
+    );
+}
+
+/// The payloads Antigravity CLI 1.5.22 recorded (`fixtures/antigravity/`),
+/// replayed from a directory that is not a repository: the hook runs in the
+/// plugin directory, so the payload's `cwd` finds the repository.
+/// `SessionStart` briefs, a turn's first `PreInvocation` captures under the
+/// prompt and later ones are nothing, and a subagent is briefed by its own
+/// `SessionStart` under its own conversation id.
+#[test]
+fn antigravity_replays_the_captured_turn_and_subagent() {
+    let fx = repo();
+    let elsewhere = tempfile::TempDir::new().unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("antigravity")
+        .join("capture.jsonl");
+    let workspace = json_path(&fx.path());
+    let workspace = &workspace[1..workspace.len() - 1];
+    let records: Vec<serde_json::Value> = std::fs::read_to_string(&fixture)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let wired = ["SessionStart", "PreInvocation", "PreToolUse", "Stop"];
+    let replay = |session: &str, conversation: Option<&str>| -> Vec<(String, String, String)> {
+        let mut seen = Vec::new();
+        for (n, record) in records
+            .iter()
+            .filter(|r| r["kind"] == "hook" && r["session"] == session)
+            .filter(|r| wired.iter().any(|e| r["stdin"]["hookEventName"] == *e))
+            .filter(|r| conversation.is_none_or(|c| r["stdin"]["conversationId"] == c))
+            .enumerate()
+        {
+            let stdin = record["stdin"]
+                .to_string()
+                .replace("/work/probe", workspace);
+            dirty(&fx, &format!("{session} {n}\n"));
+            let out = ff_stdin(elsewhere.path(), &["trigger", "antigravity"], &stdin);
+            assert_eq!(out.status.code(), Some(0), "{stdin}");
+            let event = record["stdin"]["hookEventName"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            seen.push((
+                event,
+                String::from_utf8(out.stdout).unwrap(),
+                chain_subject(&fx),
+            ));
+        }
+        seen
+    };
+    let briefed = |stdout: &str| {
+        let value: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
+        value["injectSteps"][0]["systemMessage"]["systemMessage"]
+            .as_str()
+            .is_some_and(|t| t.starts_with("fufu (`ff`) takes snapshots"))
+    };
+
+    let main = replay("main", None);
+    let events: Vec<&str> = main.iter().map(|(e, ..)| e.as_str()).collect();
+    assert_eq!(
+        events,
+        [
+            "SessionStart",
+            "PreInvocation",
+            "PreToolUse",
+            "PreInvocation",
+            "PreToolUse",
+            "PreInvocation",
+            "PreToolUse",
+            "PreInvocation",
+            "Stop"
+        ]
+    );
+    assert!(briefed(&main[0].1), "{:?}", main[0].1);
+    for (event, stdout, _) in &main[1..] {
+        assert!(stdout.is_empty(), "{event}: {stdout:?}");
+    }
+    let subjects: Vec<&str> = main.iter().map(|(.., s)| s.as_str()).collect();
+    assert_eq!(subjects[0], "antigravity[f95ba8eb]: event SessionStart");
+    assert!(
+        subjects[1].starts_with("antigravity[f95ba8eb]: prompt \"Quote the probe notice"),
+        "{}",
+        subjects[1]
+    );
+    assert_eq!(
+        subjects[2],
+        "antigravity[f95ba8eb]: run_command(python3 probe.py --shell)"
+    );
+    assert_eq!(
+        subjects[3], subjects[2],
+        "a later invocation captures nothing"
+    );
+    assert_eq!(subjects[4], "antigravity[f95ba8eb]: write_file(b.txt)");
+    assert_eq!(subjects[6], "antigravity[f95ba8eb]: edit_file(b.txt)");
+    assert_eq!(subjects[8], "antigravity[f95ba8eb]: event Stop");
+
+    let sub = replay("subagent", Some("1ecbd95a-23b6-4473-8322-2b051a889ab0"));
+    assert_eq!(sub[0].0, "SessionStart");
+    assert!(briefed(&sub[0].1), "a subagent is its own conversation");
+    let shell = sub.iter().find(|(e, ..)| e == "PreToolUse").unwrap();
+    assert_eq!(
+        shell.2,
+        "antigravity[1ecbd95a]: run_command(echo from-subagent)"
+    );
+    assert!(
+        !elsewhere.path().join(".git").exists(),
+        "nothing was discovered from the hook's own directory"
+    );
+}
+
+/// Under strict, Antigravity hears the refusal as its own decision, and the
+/// capture still lands.
+#[test]
+fn antigravity_denies_as_a_decision() {
+    let fx = repo();
+    fx.set_config("fufu.gitPolicy", "strict");
+    let body = format!(
+        r#"{{"hookEventName":"PreToolUse","conversationId":"s","cwd":{},"toolCall":{{"name":"run_command","args":{{"CommandLine":"git commit -m x"}}}}}}"#,
+        json_path(&fx.path())
+    );
+    let out = ff_stdin(&fx.path(), &["trigger", "antigravity"], &body);
+    assert_eq!(out.status.code(), Some(0));
+    let text = String::from_utf8(out.stdout).unwrap();
+    let value: serde_json::Value = serde_json::from_str(text.trim()).expect("valid json");
+    assert_eq!(value["decision"], "deny", "{text}");
+    assert!(
+        value["reason"]
+            .as_str()
+            .is_some_and(|t| t.contains("ff commit")),
+        "{text}"
+    );
+    assert_eq!(
+        chain_subject(&fx),
+        "antigravity[s]: run_command(git commit -m x)"
     );
 }
 

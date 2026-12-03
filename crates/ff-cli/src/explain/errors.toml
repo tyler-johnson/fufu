@@ -400,7 +400,7 @@ exits = ["ff help"]
 [[entry]]
 id = "usage/unknown-slug"
 summary = "the hook integration name is unknown or could not be inferred"
-detail = "Choose a name from ff hook -l: claude, codex, qwen, opencode, copilot, cursor, bash, zsh, fish, or powershell. Pass it directly to ff hook or ff unhook. If SHELL does not identify a supported shell, name that shell explicitly. Installation still needs client activation: restart or reload shell configuration, and complete any client hook approval. gemini is a retired source: ff trigger gemini still captures from a settings file an earlier fufu wrote, but ff hook and ff unhook no longer touch ~/.gemini. An unknown client-trigger name is handled quietly instead of using this interactive refusal."
+detail = "Choose a name from ff hook -l: claude, codex, qwen, opencode, copilot, cursor, antigravity, bash, zsh, fish, or powershell. Pass it directly to ff hook or ff unhook. If SHELL does not identify a supported shell, name that shell explicitly. Installation still needs client activation: restart or reload shell configuration, and complete any client hook approval. gemini is a retired source: ff trigger gemini still captures from a settings file an earlier fufu wrote, but ff hook and ff unhook no longer touch ~/.gemini. An unknown client-trigger name is handled quietly instead of using this interactive refusal."
 exits = ["ff hook -l", "ff help hook"]
 
 [[entry]]
